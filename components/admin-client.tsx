@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { api, formatWibDate } from "@/lib/api-client";
+import { useSession } from "@/components/use-session";
 
 type StageRow = {
   attemptId: string;
@@ -58,24 +59,12 @@ function StageCell({ row }: { row?: StageRow }) {
 
 export default function AdminClient() {
   const { user, loading, signInWithGoogle, signOut } = useAuth();
-  const [ready, setReady] = useState(false);
   const [teams, setTeams] = useState<TeamRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Grant the admin claim (allowlisted emails only), then refresh the token.
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    api<{ refresh: boolean }>("/api/admin/session", { method: "POST" })
-      .then(async (res) => {
-        if (res.refresh) await user.getIdToken(true);
-        if (!cancelled) setReady(true);
-      })
-      .catch((err) => !cancelled && setError(err.message));
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
+  // Links the Google account to the organizer role (ADMIN_EMAILS only).
+  const { session, error: sessionError } = useSession();
+  const ready = Boolean(session?.admin);
 
   const load = useCallback(async () => {
     try {
@@ -133,6 +122,11 @@ export default function AdminClient() {
           </button>
         </div>
       </header>
+      {(sessionError || (session && !session.admin)) && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {sessionError ?? "Akun ini bukan akun panitia."}
+        </p>
+      )}
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {teams && (
         <>

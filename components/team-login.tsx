@@ -1,43 +1,40 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
+import { useSession } from "@/components/use-session";
+import { Button } from "@/components/ui/button";
 
-const input =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20";
-const button =
-  "w-full rounded-lg bg-emerald-700 px-4 py-2.5 font-medium text-white transition hover:bg-emerald-800 disabled:opacity-50";
+// Google blocks sign-in inside in-app browsers (WhatsApp, Instagram, LINE, ...).
+const IN_APP_BROWSER = /FBAN|FBAV|Instagram|Line\/|WhatsApp|MicroMessenger|; wv\)|TikTok/i;
+
+function useIsInAppBrowser() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => IN_APP_BROWSER.test(navigator.userAgent),
+    () => false,
+  );
+}
 
 export default function TeamLogin() {
-  const { user, loading, signInWithEmail, signOut } = useAuth();
+  const { user, loading, signInWithGoogle, signOut } = useAuth();
+  const { session, error: sessionError } = useSession();
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const inAppBrowser = useIsInAppBrowser();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Route signed-in users by role.
   useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    user.getIdTokenResult().then((result) => {
-      if (cancelled) return;
-      if (typeof result.claims.teamId === "string") router.replace("/kuis");
-      else if (result.claims.admin === true) router.replace("/admin");
-      else setError("Akun ini bukan akun tim. Gunakan akun yang diberikan panitia.");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, router]);
+    if (session?.teamId) router.replace("/kuis");
+    else if (session?.admin) router.replace("/admin");
+  }, [session, router]);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function login() {
     setBusy(true);
     setError(null);
     try {
-      await signInWithEmail(email, password);
+      await signInWithGoogle();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -45,50 +42,33 @@ export default function TeamLogin() {
     }
   }
 
-  if (loading || (user && !error)) {
-    return <p className="text-zinc-500">Memuat…</p>;
+  if (loading || (user && !sessionError)) {
+    return <p className="text-muted-foreground">Memuat…</p>;
   }
 
+  const message = sessionError ?? error;
   return (
-    <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4">
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
-        Email tim
-        <input
-          className={input}
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
-        Kata sandi
-        <input
-          className={input}
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>
-      <button className={button} disabled={busy} type="submit">
-        {busy ? "Masuk…" : "Masuk"}
-      </button>
-      {error && (
-        <div className="flex flex-col gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          <p>{error}</p>
-          {user && (
-            <button type="button" className="self-start underline" onClick={() => signOut()}>
-              Keluar
-            </button>
-          )}
-        </div>
+    <div className="flex w-full max-w-sm flex-col items-center gap-4">
+      {inAppBrowser && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          Login Google tidak dapat dilakukan di browser aplikasi ini. Salin tautan lalu buka di
+          Chrome atau Safari.
+        </p>
       )}
-      <p className="text-center text-xs text-zinc-500">
-        Akun dibagikan panitia kepada ketua tim. Satu tim mengerjakan dari satu perangkat.
+      {user ? (
+        <Button variant="outline" size="lg" className="w-full" onClick={() => signOut()}>
+          Keluar dan gunakan akun lain
+        </Button>
+      ) : (
+        <Button size="lg" className="w-full" disabled={busy} onClick={login}>
+          {busy ? "Membuka Google…" : "Masuk dengan Google"}
+        </Button>
+      )}
+      {message && <p className="w-full rounded-lg bg-red-50 p-3 text-sm text-red-700">{message}</p>}
+      <p className="text-center text-xs text-muted-foreground">
+        Gunakan akun Google yang didaftarkan tim kepada panitia. Cukup masuk sekali; formulir soal
+        tidak meminta login lagi. Satu tim mengerjakan dari satu perangkat.
       </p>
-    </form>
+    </div>
   );
 }

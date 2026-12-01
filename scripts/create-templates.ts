@@ -128,7 +128,7 @@ async function main() {
   if (!only || only === "2") await stage2();
   console.log(
     "\nManual settings to apply in each template (not available in the API):\n" +
-      "  Settings > Responses: Allow response editing OFF; Limit to 1 response OFF (needs sign-in);\n" +
+      "  Settings > Responses: Allow response editing OFF; Limit to 1 response OFF (it forces a second Google login, which fails inside the iframe);\n" +
       "  Settings > Responses: Collect email addresses: Do not collect.\n" +
       "  Stage 1 only, Settings > Quizzes: Release marks: 'Later, after manual review';\n" +
       "    Respondents can see: missed questions OFF, correct answers OFF, point values OFF.\n" +

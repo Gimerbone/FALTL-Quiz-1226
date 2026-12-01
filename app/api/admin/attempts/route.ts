@@ -42,7 +42,7 @@ export async function GET(request: Request) {
         teamId: doc.id,
         name: doc.get("name") ?? doc.id,
         institution: doc.get("institution") ?? "",
-        email: doc.get("email") ?? "",
+        email: ((doc.get("emails") as string[] | undefined) ?? []).join(", "),
         stages: byTeam.get(doc.id) ?? {},
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
