@@ -52,26 +52,4 @@ export function serverTime(sync: ClockSync) {
   return sync.serverNow + (performance.now() - sync.perf);
 }
 
-export function formatDuration(ms: number) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const mm = String(m).padStart(2, "0");
-  const ss = String(s).padStart(2, "0");
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-export function formatWibDate(ms: number | null) {
-  if (ms === null) return "—";
-  return (
-    new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(ms) + " WIB"
-  );
-}
+export { formatDuration, formatWibDate, formatWibDeadline, formatWibTime } from "@/lib/format";

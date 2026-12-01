@@ -8,12 +8,16 @@ import {
   api,
   formatDuration,
   formatWibDate,
+  formatWibDeadline,
   serverTime,
   syncFrom,
   type ClockSync,
 } from "@/lib/api-client";
 import { QUIZ, type Stage } from "@/lib/config";
 import type { QuizState, StageView } from "@/lib/server/engine";
+import StageTimeline from "@/components/stage-timeline";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type State = QuizState & { team: { id: string; name: string; institution: string } };
 type StatusResponse = { status: StageView["status"]; deadlineAt: number | null; serverNow: number };
@@ -21,10 +25,8 @@ type StatusResponse = { status: StageView["status"]; deadlineAt: number | null; 
 const POLL_ACTIVE_MS = 5_000;
 const POLL_IDLE_MS = 15_000;
 
-const primary =
-  "rounded-lg bg-emerald-700 px-5 py-2.5 font-medium text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50";
-const secondary =
-  "rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50";
+const STAGE_DETAIL: Record<Stage, string> = { 1: "25 soal pilihan ganda", 2: "2 soal esai" };
+const STAGE_BAR: Record<Stage, string> = { 1: "bg-hutan", 2: "bg-sungai" };
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -150,76 +152,86 @@ export default function QuizClient() {
 
   if (loading || !user || !state || now === null) {
     return (
-      <main className="flex flex-1 items-center justify-center p-6">
-        <p className="text-zinc-500">{error ?? "Memuat…"}</p>
+      <main className="flex flex-1 items-center justify-center bg-kertas p-6">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {error ?? "Memuat data tim…"}
+        </p>
       </main>
     );
   }
-
-  const header = (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-3">
-      <div>
-        <p className="text-sm font-semibold text-zinc-900">{state.quiz.title}</p>
-        <p className="text-xs text-zinc-500">
-          {state.team.name}
-          {state.team.institution && ` · ${state.team.institution}`}
-        </p>
-      </div>
-      {!active && (
-        <button className={secondary} onClick={() => signOut()}>
-          Keluar
-        </button>
-      )}
-    </header>
-  );
 
   // ------------------------------------------------------------ running
   if (active?.status === "in_progress" && active.formUrl && active.deadlineAt) {
     const remaining = active.deadlineAt - now;
     const urgent = remaining <= 5 * 60_000;
     return (
-      <div className="flex h-dvh flex-col bg-zinc-100">
-        {header}
+      <div className="flex h-dvh flex-col bg-kertas">
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm ${
-            urgent ? "bg-red-600 text-white" : "bg-emerald-700 text-white"
-          }`}
+          className={cn(
+            "shrink-0 text-white transition-colors",
+            urgent ? "bg-urgent" : STAGE_BAR[active.stage],
+          )}
         >
-          <span className="font-medium">{state.quiz.stages[active.stage].label}</span>
-          <span className="font-mono text-2xl font-semibold tabular-nums" aria-live="off">
-            {formatDuration(remaining)}
-          </span>
-          <span className="text-xs opacity-90">
-            {urgent
-              ? "Segera tekan Kirim! Jawaban yang belum dikirim tidak tersimpan."
-              : `Batas waktu ${formatWibDate(active.deadlineAt)}`}
-          </span>
+          <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-3 py-2 sm:px-5 sm:py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold">Tahap {active.stage}</p>
+              <p className="hidden truncate text-xs text-white/80 sm:block">
+                {STAGE_DETAIL[active.stage]}, {state.team.name}
+              </p>
+            </div>
+            <p
+              role="timer"
+              aria-label="Sisa waktu"
+              className="text-3xl leading-none font-extrabold tabular-nums sm:text-4xl"
+            >
+              {formatDuration(remaining)}
+            </p>
+            <div className="flex flex-1 justify-end">
+              <Button
+                variant="outline"
+                className="h-10 border-white/40 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white"
+                disabled={checking}
+                onClick={manualCheck}
+              >
+                {checking ? "Memeriksa…" : (
+                  <>
+                    <span className="sm:hidden">Periksa</span>
+                    <span className="hidden sm:inline">Periksa status kiriman</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+          {urgent && (
+            <p className="bg-black/15 px-3 py-1.5 text-center text-xs font-semibold sm:text-sm">
+              Segera tekan Kirim. Jawaban yang belum dikirim tidak tersimpan.
+            </p>
+          )}
         </div>
-        <div className="relative flex-1">
+
+        <div className="relative min-h-0 flex-1">
           <iframe
             key={active.attemptId}
             src={active.formUrl}
-            title={state.quiz.stages[active.stage].label}
-            className="h-full w-full border-0 bg-white"
+            title={`Formulir Tahap ${active.stage}`}
+            className="absolute inset-0 h-full w-full border-0 bg-white"
           />
           {timeUp && (
-            <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/80 p-6">
-              <div className="max-w-sm rounded-xl bg-white p-6 text-center shadow-xl">
-                <p className="text-xl font-semibold text-zinc-900">Waktu habis</p>
-                <p className="mt-2 text-sm text-zinc-600">
-                  Formulir ditutup. Menunggu konfirmasi dari server…
+            <div className="absolute inset-0 flex items-center justify-center bg-gambut/85 p-5">
+              <div className="w-full max-w-sm rounded-xl bg-card p-6 text-center">
+                <p className="text-xl font-extrabold text-gambut">Waktu habis</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  Formulir sudah ditutup. Menunggu konfirmasi dari server…
                 </p>
               </div>
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 bg-white px-4 py-2 text-xs text-zinc-500">
-          <span>Sudah menekan Kirim? Status akan diperbarui otomatis dalam beberapa detik.</span>
-          <button className={secondary} disabled={checking} onClick={manualCheck}>
-            {checking ? "Memeriksa…" : "Periksa status sekarang"}
-          </button>
-        </div>
-        {error && <p className="bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+        {error && (
+          <p role="alert" className="shrink-0 bg-urgent/10 px-4 py-2 text-sm text-urgent">
+            {error}
+          </p>
+        )}
       </div>
     );
   }
@@ -228,54 +240,53 @@ export default function QuizClient() {
   const [stage1, stage2] = state.stages;
   const notOpen = now < state.quiz.opensAt;
   const closed = now >= state.quiz.closesAt;
-  const stage1Ended = stage1.status === "submitted" || stage1.status === "expired";
+  const ended = (v: StageView) => v.status === "submitted" || v.status === "expired";
+  const allDone = ended(stage1) && ended(stage2);
 
-  function stageAction(view: StageView) {
-    const stage = view.stage;
+  function outcome(view: StageView) {
     if (view.status === "submitted") {
-      return (
-        <p className="text-sm text-emerald-700">
-          Jawaban terkirim{view.submittedAt ? ` pada ${formatWibDate(view.submittedAt)}` : ""}.
-          Jawaban tidak dapat diubah lagi.
-        </p>
-      );
+      return `Terkirim ${view.submittedAt ? formatWibDate(view.submittedAt) : ""}`.trim();
     }
-    if (view.status === "expired") {
-      return (
-        <p className="text-sm text-zinc-600">
-          Waktu habis. Tidak ada jawaban yang terkirim untuk tahap ini.
-        </p>
-      );
+    if (view.status === "expired") return "Waktu habis tanpa jawaban terkirim.";
+    if (view.status === "creating" || starting === view.stage) return "Menyiapkan formulir…";
+    return "Belum dimulai.";
+  }
+
+  /** The one thing the team can do now. */
+  function nextStep() {
+    if (allDone) {
+      return {
+        title: "Seluruh tahap selesai",
+        body: "Terima kasih telah mengikuti babak penyisihan. Pengumuman hasil disampaikan oleh panitia.",
+      };
     }
-    if (view.status === "creating" || starting === stage) {
-      return <p className="text-sm text-zinc-600">Menyiapkan formulir…</p>;
+    if (stage1.status === "creating" || stage2.status === "creating" || starting !== null) {
+      return { title: "Menyiapkan formulir", body: "Formulir tim Anda sedang dibuat. Halaman akan terbuka sebentar lagi." };
     }
     if (notOpen) {
-      return <p className="text-sm text-zinc-600">Kuis dibuka {formatWibDate(state!.quiz.opensAt)}.</p>;
+      return {
+        title: "Kuis belum dibuka",
+        body: `Kuis dibuka ${formatWibDate(state!.quiz.opensAt)}. Halaman ini aktif otomatis saat waktunya tiba.`,
+        countdown: state!.quiz.opensAt - now!,
+      };
     }
-    if (closed) {
-      return <p className="text-sm text-zinc-600">Kuis telah ditutup.</p>;
+    if (closed) return { title: "Kuis sudah ditutup", body: "Waktu pengerjaan babak penyisihan telah berakhir." };
+    if (stage1.status === "not_started") {
+      return {
+        title: "Tahap 1 siap dimulai",
+        body: "Siapkan tim di satu perangkat. Waktu langsung berjalan setelah Anda menekan Mulai.",
+        action: { stage: 1 as Stage, label: "Mulai Tahap 1" },
+      };
     }
-    if (stage === 2 && !stage1Ended) {
-      return <p className="text-sm text-zinc-500">Dapat dimulai setelah Tahap 1 selesai.</p>;
-    }
-    return (
-      <div className="flex flex-col gap-2">
-        <button className={primary} disabled={starting !== null} onClick={() => setConfirming(stage)}>
-          {stage === 1 ? "Mulai Tahap 1" : "Lanjut ke Tahap 2"}
-        </button>
-        {stage === 2 && state!.stage2AutoStartAt && (
-          <p className="text-sm text-amber-700">
-            Tahap 2 dimulai otomatis dalam{" "}
-            <span className="font-mono font-semibold">
-              {formatDuration(state!.stage2AutoStartAt - now!)}
-            </span>
-            .
-          </p>
-        )}
-      </div>
-    );
+    return {
+      title: stage1.status === "submitted" ? "Tahap 1 terkirim" : "Waktu Tahap 1 habis",
+      body: "Lanjutkan ke Tahap 2 saat tim siap. Jawaban Tahap 1 sudah final.",
+      action: { stage: 2 as Stage, label: "Lanjut ke Tahap 2" },
+      countdown: state!.stage2AutoStartAt ? state!.stage2AutoStartAt - now! : undefined,
+      countdownLabel: "Tahap 2 dimulai otomatis dalam",
+    };
   }
+  const step = nextStep();
 
   const confirmingMinutes =
     confirming &&
@@ -284,61 +295,115 @@ export default function QuizClient() {
     );
 
   return (
-    <div className="flex min-h-dvh flex-col bg-zinc-50">
-      {header}
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 sm:p-6">
-        {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-          <p>
-            Waktu pengerjaan: {formatWibDate(state.quiz.opensAt)} – {formatWibDate(state.quiz.closesAt)}.
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>Tahap 1: 25 soal pilihan ganda, 25 menit. Tahap 2: 2 soal esai, 60 menit.</li>
-            <li>Setelah lanjut ke Tahap 2, jawaban Tahap 1 tidak dapat diubah.</li>
-            <li>Setiap tim hanya dapat mengisi satu kali; jawaban yang terkirim tidak dapat diubah.</li>
-            <li>Tekan Kirim sebelum waktu habis — jawaban yang belum dikirim tidak tersimpan.</li>
-          </ul>
+    <div className="flex min-h-dvh flex-col bg-kertas">
+      <header className="border-b border-border bg-white/70">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 py-3.5">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-extrabold text-gambut">Environmental Quiz V</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {state.team.name}
+              {state.team.institution && `, ${state.team.institution}`}
+            </p>
+          </div>
+          <Button variant="ghost" className="h-10 shrink-0 text-muted-foreground" onClick={() => signOut()}>
+            Keluar
+          </Button>
         </div>
-        {[stage1, stage2].map((view) => (
-          <section key={view.stage} className="rounded-xl border border-zinc-200 bg-white p-5">
-            <h2 className="mb-3 font-semibold text-zinc-900">{state.quiz.stages[view.stage].label}</h2>
-            {stageAction(view)}
-          </section>
-        ))}
-        {stage1Ended && (stage2.status === "submitted" || stage2.status === "expired") && (
-          <p className="rounded-xl bg-emerald-50 p-4 text-center text-emerald-800">
-            Terima kasih! Seluruh tahap telah selesai.
+      </header>
+
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-8 sm:py-12">
+        {error && (
+          <p role="alert" className="rounded-lg bg-urgent/8 px-4 py-3 text-sm text-urgent">
+            {error}
           </p>
         )}
+
+        <section className="rounded-xl border border-border bg-card p-6 sm:p-8" aria-live="polite">
+          <h1 className="text-2xl font-extrabold tracking-tight text-gambut sm:text-3xl">{step.title}</h1>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {step.body}
+          </p>
+          {step.countdown !== undefined && step.countdown > 0 && (
+            <p className="mt-5 text-sm text-gambut">
+              {step.countdownLabel ?? "Dibuka dalam"}{" "}
+              <span className="block text-4xl font-extrabold tabular-nums sm:inline sm:text-2xl">
+                {formatDuration(step.countdown)}
+              </span>
+            </p>
+          )}
+          {step.action && (
+            <Button
+              size="lg"
+              className="mt-6 h-12 w-full px-6 text-base sm:w-auto"
+              disabled={starting !== null}
+              onClick={() => setConfirming(step.action!.stage)}
+            >
+              {step.action.label}
+            </Button>
+          )}
+        </section>
+
+        <StageTimeline
+          stage1Sec={state.quiz.stages[1].durationSec}
+          stage2Sec={state.quiz.stages[2].durationSec}
+          breakSec={state.quiz.stage2StartCapSec}
+          status={{ 1: stage1.status, 2: stage2.status }}
+        />
+
+        <dl className="divide-y divide-border border-y border-border text-sm">
+          {[stage1, stage2].map((view) => (
+            <div key={view.stage} className="flex flex-col gap-0.5 py-3.5 sm:flex-row sm:justify-between sm:gap-6">
+              <dt className="font-semibold text-gambut">
+                Tahap {view.stage}, {STAGE_DETAIL[view.stage]}
+              </dt>
+              <dd className="text-muted-foreground sm:text-right">{outcome(view)}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          Waktu pengerjaan {formatWibDate(state.quiz.opensAt)} sampai{" "}
+          {formatWibDeadline(state.quiz.closesAt)}. Waktu tiap tahap tidak dapat dijeda dan tetap
+          berjalan meskipun aplikasi ditutup.
+        </p>
       </main>
 
       {confirming && (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-zinc-900/60 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-semibold text-zinc-900">
-              Mulai {state.quiz.stages[confirming].label}?
-            </h3>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-zinc-600">
-              <li>
-                Waktu <strong>{confirmingMinutes} menit</strong> langsung berjalan setelah Anda menekan
-                Mulai.
+        <div
+          className="fixed inset-0 z-20 flex items-end justify-center bg-gambut/60 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-title"
+        >
+          <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl bg-card p-6 sm:max-w-md sm:rounded-xl">
+            <h2 id="confirm-title" className="text-xl font-extrabold text-gambut">
+              Mulai Tahap {confirming} sekarang?
+            </h2>
+            <ul className="mt-4 flex flex-col gap-2.5 text-sm leading-relaxed text-gambut/85">
+              <li className="border-l-2 border-lumut pl-3">
+                Anda punya <strong>{confirmingMinutes} menit</strong> untuk {STAGE_DETAIL[confirming]}.
+                Waktu langsung berjalan.
               </li>
-              <li>Waktu tidak dapat dijeda dan tetap berjalan meskipun aplikasi ditutup.</li>
-              {confirming === 2 && <li>Jawaban Tahap 1 sudah final dan tidak dapat diubah.</li>}
+              <li className="border-l-2 border-lumut pl-3">
+                Waktu tidak dapat dijeda dan tetap berjalan meskipun aplikasi ditutup.
+              </li>
+              {confirming === 2 && (
+                <li className="border-l-2 border-lumut pl-3">Jawaban Tahap 1 sudah final.</li>
+              )}
               {confirmingMinutes !== null &&
                 confirmingMinutes < state.quiz.stages[confirming].durationSec / 60 && (
-                  <li className="text-red-700">
-                    Waktu kompetisi hampir berakhir, sehingga waktu Anda lebih singkat dari biasanya.
+                  <li className="border-l-2 border-urgent pl-3 text-urgent">
+                    Kuis segera ditutup, sehingga waktu Anda lebih singkat dari biasanya.
                   </li>
                 )}
             </ul>
-            <div className="mt-6 flex justify-end gap-2">
-              <button className={secondary} onClick={() => setConfirming(null)}>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="ghost" className="h-11" onClick={() => setConfirming(null)}>
                 Batal
-              </button>
-              <button className={primary} onClick={() => start(confirming)}>
-                Mulai sekarang
-              </button>
+              </Button>
+              <Button className="h-11 px-5 text-base" onClick={() => start(confirming)}>
+                Mulai Tahap {confirming}
+              </Button>
             </div>
           </div>
         </div>
