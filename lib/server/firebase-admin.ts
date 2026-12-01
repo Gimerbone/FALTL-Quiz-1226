@@ -1,8 +1,8 @@
 import "server-only";
 
-import { cert, getApps, initializeApp, type ServiceAccount } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { cert, getApps, initializeApp, type App, type ServiceAccount } from "firebase-admin/app";
+import { getAuth, type Auth } from "firebase-admin/auth";
+import { getFirestore, type Firestore } from "firebase-admin/firestore";
 
 /**
  * FIREBASE_SERVICE_ACCOUNT holds the service account key JSON, either raw or
@@ -22,7 +22,15 @@ function loadServiceAccount(): ServiceAccount {
   };
 }
 
-const app = getApps()[0] ?? initializeApp({ credential: cert(loadServiceAccount()) });
+// Initialized on first use, so building without credentials still works.
+function app(): App {
+  return getApps()[0] ?? initializeApp({ credential: cert(loadServiceAccount()) });
+}
 
-export const adminAuth = getAuth(app);
-export const adminDb = getFirestore(app);
+export function adminAuth(): Auth {
+  return getAuth(app());
+}
+
+export function adminDb(): Firestore {
+  return getFirestore(app());
+}

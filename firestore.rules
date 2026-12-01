@@ -1,20 +1,46 @@
 rules_version = '2';
 
+// All writes go through the server (Admin SDK bypasses these rules).
+// Clients may only read their own team data; organizers (admin claim) read all.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // users/{uid}: a signed-in user may read and write only their own profile,
-    // limited to the fields the app sets on sign-in.
-    match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.uid == uid
-        && request.resource.data.keys().hasOnly(
-             ['uid', 'displayName', 'email', 'photoURL', 'lastLoginAt', 'createdAt']);
-      allow delete: if false;
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
     }
 
-    // Everything else is denied until the app adds rules for it.
+    function isTeam(teamId) {
+      return request.auth != null && request.auth.token.teamId == teamId;
+    }
+
+    match /teams/{teamId} {
+      allow read: if isTeam(teamId) || isAdmin();
+      allow write: if false;
+    }
+
+    match /attempts/{attemptId} {
+      allow read: if isAdmin() || (resource != null && isTeam(resource.data.teamId));
+      allow write: if false;
+
+      match /events/{eventId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
+    }
+
+    match /submissions/{attemptId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /scores/{scoreId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Everything else (quizzes, sheetOutbox, locks, ...) is server-only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }

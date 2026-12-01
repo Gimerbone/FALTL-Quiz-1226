@@ -17,7 +17,8 @@ function date(value: string | undefined, fallback: string) {
 export type Stage = 1 | 2;
 
 export const QUIZ = {
-  id: process.env.QUIZ_ID || "envi-quiz-v-2026",
+  // NEXT_PUBLIC_ so the browser sees the same id when it is overridden.
+  id: process.env.NEXT_PUBLIC_QUIZ_ID || "envi-quiz-v-2026",
   title: "Environmental Quiz V — Babak Penyisihan",
   opensAt: date(process.env.QUIZ_OPENS_AT, "2026-12-01T19:00:00+07:00"),
   // "5 Desember 2026 pukul 24.00 WIB"
