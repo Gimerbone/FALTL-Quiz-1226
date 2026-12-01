@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import { QUIZ } from "@/lib/config";
 import { requireAdmin } from "@/lib/server/auth";
@@ -8,6 +9,8 @@ const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
 
 /** Every team with its two attempts, for the organizer dashboard. */
 export async function GET(request: Request) {
+  // Request-time only: never prerender (the catch below would swallow the bailout).
+  await connection();
   try {
     await requireAdmin(request);
     const [teams, attempts] = await Promise.all([

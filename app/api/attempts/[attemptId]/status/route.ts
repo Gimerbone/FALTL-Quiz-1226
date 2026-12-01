@@ -1,4 +1,4 @@
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { requireTeam } from "@/lib/server/auth";
 import { QuizError } from "@/lib/server/engine";
 import { errorResponse, flushSheet, getEngine } from "@/lib/server/services";
@@ -6,6 +6,8 @@ import { errorResponse, flushSheet, getEngine } from "@/lib/server/services";
 export const maxDuration = 60;
 
 export async function GET(request: Request, ctx: RouteContext<"/api/attempts/[attemptId]/status">) {
+  // Request-time only: never prerender (the catch below would swallow the bailout).
+  await connection();
   try {
     const { attemptId } = await ctx.params;
     const { teamId } = await requireTeam(request);
