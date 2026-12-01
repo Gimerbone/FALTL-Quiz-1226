@@ -45,3 +45,6 @@ next-env.d.ts
 /resource/
 /.secrets/
 firestore-debug.log
+
+.vercel
+.env*

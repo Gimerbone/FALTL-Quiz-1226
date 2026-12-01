@@ -1,0 +1,9 @@
+# Never upload credentials or competition material with `vercel deploy`.
+# (Environment variables live in the Vercel project settings instead.)
+.env*
+!.env.example
+.secrets/
+resource/
+firestore-debug.log
+.next/
+node_modules/
