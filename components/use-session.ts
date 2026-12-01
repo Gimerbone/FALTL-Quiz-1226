@@ -19,14 +19,24 @@ export function useSession() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    api<{ teamId?: string; admin?: boolean; refresh: boolean }>("/api/session", { method: "POST" })
-      .then(async (res) => {
-        if (res.refresh) await user.getIdToken(true);
-        if (!cancelled) setSession({ uid: user.uid, teamId: res.teamId, admin: res.admin });
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setError({ uid: user.uid, message: err.message });
+    (async () => {
+      // Returning teams: the cached token already names the team, so skip the
+      // server round trip. (reload() always asks the server.)
+      const cached = await user.getIdTokenResult();
+      if (version === 0 && typeof cached.claims.teamId === "string") {
+        if (!cancelled) {
+          setSession({ uid: user.uid, teamId: cached.claims.teamId, admin: cached.claims.admin === true });
+        }
+        return;
+      }
+      const res = await api<{ teamId?: string; admin?: boolean; refresh: boolean }>("/api/session", {
+        method: "POST",
       });
+      if (res.refresh) await user.getIdToken(true);
+      if (!cancelled) setSession({ uid: user.uid, teamId: res.teamId, admin: res.admin });
+    })().catch((err: Error) => {
+      if (!cancelled) setError({ uid: user.uid, message: err.message });
+    });
     return () => {
       cancelled = true;
     };

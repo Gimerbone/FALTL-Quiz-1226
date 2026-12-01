@@ -62,6 +62,11 @@ export default function TeamLogin() {
   const [error, setError] = useState<string | null>(null);
   const [registerAsAdmin, setRegisterAsAdmin] = useState(false);
 
+  // Load the quiz page's code early; most visitors go there next.
+  useEffect(() => {
+    router.prefetch("/kuis");
+  }, [router]);
+
   // Registered teams go straight to the quiz.
   useEffect(() => {
     if (session?.teamId) router.replace("/kuis");

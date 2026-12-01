@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       closesAt: QUIZ.closesAt.getTime(),
     });
     const claims = await resolveSession(adminDb(), token, adminEmails());
-    const refresh = await applyClaims(token.uid, { ...claims, teamId });
+    const refresh = await applyClaims(token.uid, { ...claims, teamId }, token);
     return Response.json({ teamId, refresh });
   } catch (error) {
     return errorResponse(error);

@@ -1,6 +1,7 @@
 import { QUIZ, isStage } from "@/lib/config";
 import { requireTeam } from "@/lib/server/auth";
 import { QuizError } from "@/lib/server/engine";
+import { adminDb } from "@/lib/server/firebase-admin";
 import { errorResponse, getEngine } from "@/lib/server/services";
 
 export const maxDuration = 60;
@@ -17,6 +18,9 @@ export async function POST(
       throw new QuizError("NOT_FOUND", "Kuis tidak ditemukan.", 404);
     }
 
+    if (!(await adminDb().collection("teams").doc(teamId).get()).exists) {
+      throw new QuizError("NO_TEAM", "Data tim tidak ditemukan. Silakan daftar ulang.", 403);
+    }
     const attempt = await getEngine().startStage(teamId, stage);
     if (attempt.status === "creating") {
       // Another request is creating the form right now: ask the client to retry.

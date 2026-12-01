@@ -14,6 +14,7 @@ import {
   type ClockSync,
 } from "@/lib/api-client";
 import { QUIZ, type Stage } from "@/lib/config";
+import { auth } from "@/lib/firebase";
 import type { QuizState, StageView } from "@/lib/server/engine";
 import StageTimeline from "@/components/stage-timeline";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,13 @@ export default function QuizClient() {
       setSync(syncFrom(next.serverNow));
       setError(null);
     } catch (err) {
+      if (err instanceof ApiError && err.code === "NO_TEAM") {
+        // The token still names a team that no longer exists: clear the claim.
+        await api("/api/session", { method: "POST" }).catch(() => undefined);
+        await auth.currentUser?.getIdToken(true).catch(() => undefined);
+        router.replace("/");
+        return;
+      }
       if (err instanceof ApiError && err.code === "FORBIDDEN") router.replace("/");
       setError(errorText(err));
     }

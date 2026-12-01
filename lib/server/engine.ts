@@ -555,8 +555,10 @@ export function createEngine(deps: EngineDeps) {
   }
 
   async function getState(teamId: string): Promise<QuizState> {
-    let stage1 = await getAttempt(attemptIdFor(teamId, 1));
-    let stage2 = await getAttempt(attemptIdFor(teamId, 2));
+    // One round trip for both stages.
+    const [snap1, snap2] = await db.getAll(refFor(teamId, 1), refFor(teamId, 2));
+    let stage1 = snap1.exists ? toAttempt(snap1) : null;
+    let stage2 = snap2.exists ? toAttempt(snap2) : null;
 
     if (stage1) stage1 = await safely(stage1, () => closeIfDue(stage1!));
     if (stage2) stage2 = await safely(stage2, () => closeIfDue(stage2!));

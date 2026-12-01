@@ -1,4 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
+import { after } from "next/server";
 import { adminEmails, verifyBearer } from "@/lib/server/auth";
 import { applyClaims } from "@/lib/server/claims";
 import { adminDb } from "@/lib/server/firebase-admin";
@@ -15,15 +16,20 @@ export async function POST(request: Request) {
   try {
     const token = await verifyBearer(request);
     const claims = await resolveSession(adminDb(), token, adminEmails());
-    const refresh = await applyClaims(token.uid, claims);
+    const refresh = await applyClaims(token.uid, claims, token);
     if (claims.teamId) {
-      await adminDb()
-        .collection("teams")
-        .doc(claims.teamId)
-        .update({
-          memberUids: FieldValue.arrayUnion(token.uid),
-          lastLoginAt: FieldValue.serverTimestamp(),
-        });
+      const teamId = claims.teamId;
+      // Bookkeeping only: write it after the response is sent.
+      after(() =>
+        adminDb()
+          .collection("teams")
+          .doc(teamId)
+          .update({
+            memberUids: FieldValue.arrayUnion(token.uid),
+            lastLoginAt: FieldValue.serverTimestamp(),
+          })
+          .catch((e) => console.error("[session] lastLogin update failed", e)),
+      );
     }
     return Response.json({ ...claims, refresh });
   } catch (error) {

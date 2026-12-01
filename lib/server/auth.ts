@@ -5,12 +5,17 @@ import { adminAuth } from "./firebase-admin";
 import { QuizError } from "./engine";
 
 /** Any signed-in Google account (registered or not). */
-export async function verifyBearer(request: Request): Promise<DecodedIdToken> {
+export async function verifyBearer(
+  request: Request,
+  // Checking revocation costs a round trip to Firebase Auth on every call, so
+  // only organizer routes do it; the quiz page polls every few seconds.
+  { checkRevoked = false }: { checkRevoked?: boolean } = {},
+): Promise<DecodedIdToken> {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) throw new QuizError("UNAUTHENTICATED", "Silakan masuk terlebih dahulu.", 401);
   try {
-    return await adminAuth().verifyIdToken(token, true);
+    return await adminAuth().verifyIdToken(token, checkRevoked);
   } catch {
     throw new QuizError("UNAUTHENTICATED", "Sesi berakhir. Silakan masuk kembali.", 401);
   }
@@ -36,7 +41,7 @@ export function isAllowlistedAdmin(token: DecodedIdToken) {
 }
 
 export async function requireAdmin(request: Request) {
-  const token = await verifyBearer(request);
+  const token = await verifyBearer(request, { checkRevoked: true });
   if (token.admin !== true && !isAllowlistedAdmin(token)) {
     throw new QuizError("FORBIDDEN", "Akses khusus panitia.", 403);
   }

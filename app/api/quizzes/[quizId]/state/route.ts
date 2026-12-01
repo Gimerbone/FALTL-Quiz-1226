@@ -22,6 +22,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/quizzes/[qui
     if (state.stages.some((s) => s.status === "submitted")) {
       after(() => flushSheet().catch((e) => console.error("[sheet] flush failed", e)));
     }
+    if (!team.exists) {
+      throw new QuizError("NO_TEAM", "Data tim tidak ditemukan. Silakan daftar ulang.", 403);
+    }
     return Response.json({
       ...state,
       team: { id: teamId, name: team.get("name") ?? teamId, institution: team.get("institution") ?? "" },
