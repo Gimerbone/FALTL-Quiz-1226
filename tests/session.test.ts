@@ -61,5 +61,6 @@ describe("open registration", () => {
     // Leader and both members are required.
     expect(() => validateTeam({ name: "Tim", institution: "SMA X", members: ["Ani", "", "Citra"] })).toThrow();
     expect(() => validateTeam({ name: "Tim", institution: "SMA X", members: ["Ani", "Budi"] })).toThrow();
+    expect(validateTeam({ name: "Tim", institution: "SMA X", members: ["A", "B", "C", "D"] }).members).toEqual(["A", "B", "C"]);
   });
 });

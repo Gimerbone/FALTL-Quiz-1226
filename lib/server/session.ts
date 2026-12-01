@@ -69,7 +69,8 @@ export function validateTeam(input: unknown): TeamInput {
   const members = (Array.isArray(body.members) ? body.members : [])
     .map((m) => clean(m, 80))
     .filter(Boolean)
-    .slice(0, 5);
+    // A team is exactly three people: the leader and two members.
+    .slice(0, 3);
   if (name.length < 2) throw new SessionError("INVALID_TEAM", "Nama tim wajib diisi.", 400);
   if (institution.length < 2) {
     throw new SessionError("INVALID_TEAM", "Asal sekolah wajib diisi.", 400);
