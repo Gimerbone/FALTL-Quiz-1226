@@ -72,10 +72,10 @@ export function validateTeam(input: unknown): TeamInput {
     .slice(0, 5);
   if (name.length < 2) throw new SessionError("INVALID_TEAM", "Nama tim wajib diisi.", 400);
   if (institution.length < 2) {
-    throw new SessionError("INVALID_TEAM", "Asal institusi wajib diisi.", 400);
+    throw new SessionError("INVALID_TEAM", "Asal sekolah wajib diisi.", 400);
   }
-  if (members.length === 0) {
-    throw new SessionError("INVALID_TEAM", "Isi minimal nama ketua tim.", 400);
+  if (members.length < 3) {
+    throw new SessionError("INVALID_TEAM", "Isi nama ketua tim dan kedua anggota.", 400);
   }
   return { name, institution, members };
 }

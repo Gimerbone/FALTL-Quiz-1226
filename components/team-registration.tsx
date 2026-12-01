@@ -7,11 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api-client";
 
-const MEMBER_FIELDS = [
-  { label: "Ketua tim", optional: false },
-  { label: "Anggota", optional: true },
-  { label: "Anggota", optional: true },
-];
+// Every team names its leader and both members.
+const MEMBER_FIELDS = ["Ketua tim", "Anggota 1", "Anggota 2"];
 
 const field = "h-11 bg-white text-base sm:h-10 sm:text-sm";
 
@@ -67,14 +64,14 @@ export default function TeamRegistration({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="institution">Asal institusi</Label>
+        <Label htmlFor="institution">Asal sekolah</Label>
         <Input
           id="institution"
           className={field}
           required
           maxLength={120}
           autoComplete="organization"
-          placeholder="Contoh: Universitas Trisakti"
+          placeholder="Contoh: SMA Negeri 1 Jakarta"
           value={institution}
           onChange={(e) => setInstitution(e.target.value)}
         />
@@ -82,16 +79,15 @@ export default function TeamRegistration({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1.5 text-sm font-medium text-gambut">Anggota tim</legend>
-        {MEMBER_FIELDS.map(({ label, optional }, i) => (
-          <div key={i} className="flex flex-col gap-1.5">
+        {MEMBER_FIELDS.map((label, i) => (
+          <div key={label} className="flex flex-col gap-1.5">
             <Label htmlFor={`member-${i}`} className="text-xs font-normal text-muted-foreground">
               {label}
-              {optional && " (opsional)"}
             </Label>
             <Input
               id={`member-${i}`}
               className={field}
-              required={!optional}
+              required
               maxLength={80}
               autoComplete="off"
               value={members[i]}
