@@ -41,6 +41,13 @@ async function createForm(title: string, description: string, requests: forms_v1
     requestBody: {
       requests: [
         { updateFormInfo: { info: { description }, updateMask: "description" } },
+        // Collecting emails would make Google ask teams to sign in again inside the form.
+        {
+          updateSettings: {
+            settings: { emailCollectionType: "DO_NOT_COLLECT" },
+            updateMask: "emailCollectionType",
+          },
+        },
         ...requests,
       ],
     },

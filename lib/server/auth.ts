@@ -4,7 +4,8 @@ import type { DecodedIdToken } from "firebase-admin/auth";
 import { adminAuth } from "./firebase-admin";
 import { QuizError } from "./engine";
 
-async function verify(request: Request): Promise<DecodedIdToken> {
+/** Any signed-in Google account (registered or not). */
+export async function verifyBearer(request: Request): Promise<DecodedIdToken> {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) throw new QuizError("UNAUTHENTICATED", "Silakan masuk terlebih dahulu.", 401);
@@ -17,7 +18,7 @@ async function verify(request: Request): Promise<DecodedIdToken> {
 
 /** The team account (ketua). Its teamId comes from a custom claim set by the seed script. */
 export async function requireTeam(request: Request) {
-  const token = await verify(request);
+  const token = await verifyBearer(request);
   const teamId = typeof token.teamId === "string" ? token.teamId : null;
   if (!teamId) throw new QuizError("FORBIDDEN", "Akun ini bukan akun tim.", 403);
   return { uid: token.uid, teamId };
@@ -35,7 +36,7 @@ export function isAllowlistedAdmin(token: DecodedIdToken) {
 }
 
 export async function requireAdmin(request: Request) {
-  const token = await verify(request);
+  const token = await verifyBearer(request);
   if (token.admin !== true && !isAllowlistedAdmin(token)) {
     throw new QuizError("FORBIDDEN", "Akses khusus panitia.", 403);
   }

@@ -5,6 +5,7 @@ import { createEngine, QuizError, type Engine } from "./engine";
 import { adminDb } from "./firebase-admin";
 import { createGoogleGateway, createSheetsClient } from "./google";
 import { flushSheetOutbox } from "./sheet-mirror";
+import { SessionError } from "./session";
 
 let engine: Engine | null = null;
 
@@ -21,6 +22,12 @@ export async function flushSheet() {
 
 /** Turns thrown errors into JSON responses; QuizError carries the status code. */
 export function errorResponse(error: unknown) {
+  if (error instanceof SessionError) {
+    return Response.json(
+      { error: error.code, message: error.message, retryable: false },
+      { status: error.httpStatus },
+    );
+  }
   if (error instanceof QuizError) {
     return Response.json(
       { error: error.code, message: error.message, retryable: error.retryable },

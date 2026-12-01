@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
+import TeamRegistration from "@/components/team-registration";
 import { useSession } from "@/components/use-session";
 import { Button } from "@/components/ui/button";
 
@@ -24,11 +25,13 @@ export default function TeamLogin() {
   const inAppBrowser = useIsInAppBrowser();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [registerAsAdmin, setRegisterAsAdmin] = useState(false);
 
+  // Registered teams go straight to the quiz; organizers to their panel.
   useEffect(() => {
     if (session?.teamId) router.replace("/kuis");
-    else if (session?.admin) router.replace("/admin");
-  }, [session, router]);
+    else if (session?.admin && !registerAsAdmin) router.replace("/admin");
+  }, [session, registerAsAdmin, router]);
 
   async function login() {
     setBusy(true);
@@ -42,8 +45,25 @@ export default function TeamLogin() {
     }
   }
 
-  if (loading || (user && !sessionError)) {
+  if (loading || (user && !session && !sessionError)) {
     return <p className="text-muted-foreground">Memuat…</p>;
+  }
+
+  // Signed in without a team: register one (organizers can register a test team).
+  if (user && session && !session.teamId && (!session.admin || registerAsAdmin)) {
+    return <TeamRegistration onRegistered={() => router.replace("/kuis")} />;
+  }
+  if (user && session?.admin && !session.teamId) {
+    return (
+      <div className="flex w-full max-w-sm flex-col gap-2">
+        <Button size="lg" onClick={() => router.replace("/admin")}>
+          Ke panel panitia
+        </Button>
+        <Button size="lg" variant="outline" onClick={() => setRegisterAsAdmin(true)}>
+          Daftarkan tim uji coba
+        </Button>
+      </div>
+    );
   }
 
   const message = sessionError ?? error;
@@ -66,8 +86,8 @@ export default function TeamLogin() {
       )}
       {message && <p className="w-full rounded-lg bg-red-50 p-3 text-sm text-red-700">{message}</p>}
       <p className="text-center text-xs text-muted-foreground">
-        Gunakan akun Google yang didaftarkan tim kepada panitia. Cukup masuk sekali; formulir soal
-        tidak meminta login lagi. Satu tim mengerjakan dari satu perangkat.
+        Masuk dengan akun Google ketua atau perwakilan tim, lalu daftarkan tim Anda. Cukup masuk
+        sekali; formulir soal tidak meminta login lagi. Satu tim mengerjakan dari satu perangkat.
       </p>
     </div>
   );

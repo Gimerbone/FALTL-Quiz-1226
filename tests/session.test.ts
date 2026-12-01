@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { resolveSession } from "../lib/server/session";
+import { registerTeam, resolveSession, validateTeam } from "../lib/server/session";
 import { clearFirestore, db } from "./fakes";
 
 const ADMINS = ["panitia@trisakti.ac.id"];
@@ -16,8 +16,8 @@ describe("Google account → team", () => {
     expect(await resolveSession(db, { email: "wakil.a@gmail.com", email_verified: true }, ADMINS)).toEqual({ teamId: "tim-a" });
   });
 
-  it("rejects unregistered and unverified emails", async () => {
-    await expect(resolveSession(db, { email: "x@gmail.com", email_verified: true }, ADMINS)).rejects.toMatchObject({ code: "NOT_REGISTERED" });
+  it("unregistered accounts get no team; unverified emails are rejected", async () => {
+    expect(await resolveSession(db, { email: "x@gmail.com", email_verified: true }, ADMINS)).toEqual({});
     await expect(resolveSession(db, { email: "ketua.b@gmail.com", email_verified: false }, ADMINS)).rejects.toMatchObject({ code: "EMAIL_NOT_VERIFIED" });
   });
 
@@ -28,5 +28,35 @@ describe("Google account → team", () => {
   it("refuses an email registered to two teams", async () => {
     await db.collection("teams").doc("tim-c").set({ name: "Tim C", emails: ["ketua.b@gmail.com"] });
     await expect(resolveSession(db, { email: "ketua.b@gmail.com", email_verified: true }, ADMINS)).rejects.toMatchObject({ code: "AMBIGUOUS_TEAM" });
+  });
+});
+
+describe("open registration", () => {
+  const opts = { quizId: "q", now: 1000, closesAt: 2000 };
+  const input = validateTeam({ name: " Tim  Baru ", institution: "Univ C", members: ["Ani", "", "Budi"] });
+
+  it("registers one team per Google account and links it on next sign-in", async () => {
+    expect(input).toEqual({ name: "Tim Baru", institution: "Univ C", members: ["Ani", "Budi"] });
+    const teamId = await registerTeam(db, { uid: "uid-1", email: "Baru@gmail.com", email_verified: true }, input, opts);
+    expect(teamId).toBe("uid-1");
+    expect(await resolveSession(db, { email: "baru@gmail.com", email_verified: true }, ADMINS)).toEqual({ teamId: "uid-1" });
+
+    // Registering again edits the same team instead of creating a second one.
+    const again = await registerTeam(db, { uid: "uid-1", email: "baru@gmail.com", email_verified: true }, { ...input, name: "Tim Lain" }, opts);
+    expect(again).toBe("uid-1");
+    expect((await db.collection("teams").doc("uid-1").get()).get("name")).toBe("Tim Lain");
+    expect((await db.collection("teams").where("emails", "array-contains", "baru@gmail.com").get()).size).toBe(1);
+  });
+
+  it("locks team data once Stage 1 has started, and closes with the quiz", async () => {
+    await registerTeam(db, { uid: "uid-2", email: "dua@gmail.com", email_verified: true }, input, opts);
+    await db.collection("attempts").doc("q_uid-2_1").set({ status: "in_progress" });
+    await expect(registerTeam(db, { uid: "uid-2", email: "dua@gmail.com", email_verified: true }, input, opts)).rejects.toMatchObject({ code: "TEAM_LOCKED" });
+    await expect(registerTeam(db, { uid: "uid-3", email: "tiga@gmail.com", email_verified: true }, input, { ...opts, now: 2000 })).rejects.toMatchObject({ code: "REGISTRATION_CLOSED" });
+  });
+
+  it("rejects incomplete team data", () => {
+    expect(() => validateTeam({ name: "", institution: "X Univ", members: ["A"] })).toThrow();
+    expect(() => validateTeam({ name: "Tim", institution: "X Univ", members: [] })).toThrow();
   });
 });

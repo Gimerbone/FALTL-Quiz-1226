@@ -14,6 +14,7 @@ export function useSession() {
   const { user } = useAuth();
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<{ uid: string; message: string } | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -29,11 +30,13 @@ export function useSession() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, version]);
 
   // Ignore results that belong to a previous account.
   return {
     session: user && session?.uid === user.uid ? session : null,
     error: user && error?.uid === user.uid ? error.message : null,
+    /** Re-reads the session, e.g. after registering a team. */
+    reload: () => setVersion((v) => v + 1),
   };
 }

@@ -490,6 +490,8 @@ export function createEngine(deps: EngineDeps) {
           response.responseId,
           team.name ?? attempt.teamId,
           team.institution ?? "",
+          (team.emails ?? []).join(", "),
+          (team.members ?? []).join(", "),
           formatWib(attempt.startedAt),
           formatWib(attempt.deadlineAt),
           formatWib(Date.parse(response.googleCreateTime)),

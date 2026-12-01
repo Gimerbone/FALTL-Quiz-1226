@@ -12,7 +12,8 @@
     "templates:create": "tsx scripts/create-templates.ts",
     "teams:seed": "tsx scripts/seed-teams.ts",
     "test": "firebase emulators:exec --only firestore --project demo-trquiz \"vitest run\"",
-    "rules:deploy": "tsx scripts/deploy-rules.ts"
+    "rules:deploy": "tsx scripts/deploy-rules.ts",
+    "check:google": "tsx scripts/check-google.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
