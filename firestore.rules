@@ -1,0 +1,20 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // users/{uid}: a signed-in user may read and write only their own profile,
+    // limited to the fields the app sets on sign-in.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['uid', 'displayName', 'email', 'photoURL', 'lastLoginAt', 'createdAt']);
+      allow delete: if false;
+    }
+
+    // Everything else is denied until the app adds rules for it.
+  }
+}
