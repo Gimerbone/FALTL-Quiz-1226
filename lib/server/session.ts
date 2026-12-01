@@ -56,7 +56,13 @@ export async function resolveSession(
   return claims;
 }
 
-export type TeamInput = { name: string; institution: string; members: string[] };
+export type TeamInput = {
+  name: string;
+  /** School name ("Nama sekolah"). */
+  institution: string;
+  schoolAddress: string;
+  members: string[];
+};
 
 function clean(value: unknown, max: number) {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
@@ -66,6 +72,7 @@ export function validateTeam(input: unknown): TeamInput {
   const body = (input ?? {}) as Record<string, unknown>;
   const name = clean(body.name, 80);
   const institution = clean(body.institution, 120);
+  const schoolAddress = clean(body.schoolAddress, 250);
   const members = (Array.isArray(body.members) ? body.members : [])
     .map((m) => clean(m, 80))
     .filter(Boolean)
@@ -73,12 +80,15 @@ export function validateTeam(input: unknown): TeamInput {
     .slice(0, 3);
   if (name.length < 2) throw new SessionError("INVALID_TEAM", "Nama tim wajib diisi.", 400);
   if (institution.length < 2) {
-    throw new SessionError("INVALID_TEAM", "Asal sekolah wajib diisi.", 400);
+    throw new SessionError("INVALID_TEAM", "Nama sekolah wajib diisi.", 400);
+  }
+  if (schoolAddress.length < 5) {
+    throw new SessionError("INVALID_TEAM", "Alamat sekolah wajib diisi.", 400);
   }
   if (members.length < 3) {
     throw new SessionError("INVALID_TEAM", "Isi nama ketua tim dan kedua anggota.", 400);
   }
-  return { name, institution, members };
+  return { name, institution, schoolAddress, members };
 }
 
 /**

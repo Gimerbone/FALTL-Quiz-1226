@@ -16,6 +16,7 @@ const BASE_HEADERS = [
   "Response ID",
   "Tim",
   "Sekolah",
+  "Alamat Sekolah",
   "Email",
   "Anggota",
   "Mulai (WIB)",

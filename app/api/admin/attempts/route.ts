@@ -42,6 +42,7 @@ export async function GET(request: Request) {
         teamId: doc.id,
         name: doc.get("name") ?? doc.id,
         institution: doc.get("institution") ?? "",
+        schoolAddress: doc.get("schoolAddress") ?? "",
         email: ((doc.get("emails") as string[] | undefined) ?? []).join(", "),
         stages: byTeam.get(doc.id) ?? {},
       }))

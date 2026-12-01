@@ -490,6 +490,7 @@ export function createEngine(deps: EngineDeps) {
           response.responseId,
           team.name ?? attempt.teamId,
           team.institution ?? "",
+          team.schoolAddress ?? "",
           (team.emails ?? []).join(", "),
           (team.members ?? []).join(", "),
           formatWib(attempt.startedAt),

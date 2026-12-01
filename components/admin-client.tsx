@@ -20,6 +20,7 @@ type TeamRow = {
   teamId: string;
   name: string;
   institution: string;
+  schoolAddress: string;
   email: string;
   stages: Partial<Record<"1" | "2", StageRow>>;
 };
@@ -151,6 +152,9 @@ export default function AdminClient() {
                     <td className="px-3 py-2">
                       <p className="font-medium">{team.name}</p>
                       <p className="text-xs text-zinc-500">{team.institution}</p>
+                      {team.schoolAddress && (
+                        <p className="text-xs text-zinc-400">{team.schoolAddress}</p>
+                      )}
                       <p className="text-xs text-zinc-400">{team.email}</p>
                     </td>
                     <td className="px-3 py-2">

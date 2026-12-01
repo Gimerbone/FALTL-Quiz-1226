@@ -19,6 +19,7 @@ export async function GET(request: Request) {
         id: team.id,
         name: team.get("name") ?? "",
         institution: team.get("institution") ?? "",
+        schoolAddress: team.get("schoolAddress") ?? "",
         members: team.get("members") ?? [],
       },
     });

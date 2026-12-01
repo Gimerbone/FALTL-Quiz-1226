@@ -33,10 +33,10 @@ describe("Google account → team", () => {
 
 describe("open registration", () => {
   const opts = { quizId: "q", now: 1000, closesAt: 2000 };
-  const input = validateTeam({ name: " Tim  Baru ", institution: "SMA C", members: ["Ani", " Budi ", "Citra"] });
+  const input = validateTeam({ name: " Tim  Baru ", institution: "SMA C", schoolAddress: " Jl. Kyai Tapa No. 1,  Jakarta ", members: ["Ani", " Budi ", "Citra"] });
 
   it("registers one team per Google account and links it on next sign-in", async () => {
-    expect(input).toEqual({ name: "Tim Baru", institution: "SMA C", members: ["Ani", "Budi", "Citra"] });
+    expect(input).toEqual({ name: "Tim Baru", institution: "SMA C", schoolAddress: "Jl. Kyai Tapa No. 1, Jakarta", members: ["Ani", "Budi", "Citra"] });
     const teamId = await registerTeam(db, { uid: "uid-1", email: "Baru@gmail.com", email_verified: true }, input, opts);
     expect(teamId).toBe("uid-1");
     expect(await resolveSession(db, { email: "baru@gmail.com", email_verified: true }, ADMINS)).toEqual({ teamId: "uid-1" });
@@ -56,11 +56,14 @@ describe("open registration", () => {
   });
 
   it("rejects incomplete team data", () => {
-    expect(() => validateTeam({ name: "", institution: "X Univ", members: ["A"] })).toThrow();
+    const addr = "Jl. Uji No. 1, Jakarta";
+    expect(() => validateTeam({ name: "", institution: "X Univ", schoolAddress: addr, members: ["A", "B", "C"] })).toThrow();
+    // School address is required.
+    expect(() => validateTeam({ name: "Tim", institution: "SMA X", schoolAddress: "", members: ["A", "B", "C"] })).toThrow();
     expect(() => validateTeam({ name: "Tim", institution: "X Univ", members: [] })).toThrow();
     // Leader and both members are required.
-    expect(() => validateTeam({ name: "Tim", institution: "SMA X", members: ["Ani", "", "Citra"] })).toThrow();
-    expect(() => validateTeam({ name: "Tim", institution: "SMA X", members: ["Ani", "Budi"] })).toThrow();
-    expect(validateTeam({ name: "Tim", institution: "SMA X", members: ["A", "B", "C", "D"] }).members).toEqual(["A", "B", "C"]);
+    expect(() => validateTeam({ name: "Tim", institution: "SMA X", schoolAddress: addr, members: ["Ani", "", "Citra"] })).toThrow();
+    expect(() => validateTeam({ name: "Tim", institution: "SMA X", schoolAddress: addr, members: ["Ani", "Budi"] })).toThrow();
+    expect(validateTeam({ name: "Tim", institution: "SMA X", schoolAddress: addr, members: ["A", "B", "C", "D"] }).members).toEqual(["A", "B", "C"]);
   });
 });
