@@ -79,11 +79,20 @@ export default function AdminClient() {
 
   useEffect(() => {
     if (!ready) return;
+    // Each load reads every team and attempt, so poll slowly and only while
+    // the tab is visible (Firestore's free tier allows 50k reads a day).
     const first = setTimeout(load, 0);
-    const id = setInterval(load, 15_000);
+    const id = setInterval(() => {
+      if (!document.hidden) load();
+    }, 60_000);
+    const onVisible = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [ready, load]);
 

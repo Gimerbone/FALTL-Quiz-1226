@@ -627,7 +627,19 @@ export function createEngine(deps: EngineDeps) {
       }),
     );
 
-    if (t < quiz.closesAt.getTime()) {
+    // Stage 2 needs a finished Stage 1, so equal counts mean no team awaits an
+    // auto-start. Two count queries cost ~2 reads; the loop below costs two
+    // reads per team every minute, which alone can exhaust the daily quota.
+    const quizAttempts = attempts.where("quizId", "==", quiz.id);
+    const awaitingStage2 = async () => {
+      const [s1, s2] = await Promise.all([
+        quizAttempts.where("stage", "==", 1).count().get(),
+        quizAttempts.where("stage", "==", 2).count().get(),
+      ]);
+      return s1.data().count > s2.data().count;
+    };
+
+    if (t < quiz.closesAt.getTime() && (await awaitingStage2())) {
       const stage1s = await attempts.where("stage", "==", 1).get();
       await inBatches(stage1s.docs.map(toAttempt), 5, (a) =>
         run(async () => {

@@ -106,15 +106,30 @@ export default function QuizClient() {
   );
 
   // Poll: status while a stage runs, the full state otherwise (catches auto-start).
+  // Once both stages are over there is nothing left to catch, so stop. An idle
+  // poll from a hidden tab is skipped; it catches up when the tab is shown.
+  const finished = Boolean(
+    state?.stages.every((s) => s.status === "submitted" || s.status === "expired"),
+  );
   useEffect(() => {
-    if (!state) return;
+    if (!state || finished) return;
     const running = active?.status === "in_progress";
     const id = setInterval(
-      () => (running ? checkStatus(timeUp) : load()),
+      () => {
+        if (running) checkStatus(timeUp);
+        else if (!document.hidden) load();
+      },
       running ? POLL_ACTIVE_MS : POLL_IDLE_MS,
     );
-    return () => clearInterval(id);
-  }, [state, active?.status, timeUp, checkStatus, load]);
+    const onVisible = () => {
+      if (!document.hidden && !running) load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [state, finished, active?.status, timeUp, checkStatus, load]);
 
   // When the countdown hits zero, ask the server right away.
   useEffect(() => {
